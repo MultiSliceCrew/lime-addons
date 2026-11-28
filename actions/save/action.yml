@@ -1,0 +1,91 @@
+name: lime-addons save
+description: Saves the hxcpp compile cache only when the build compiled new objects, keeps only the objects that were linked and deletes the older copies.
+
+inputs:
+  key:
+    description: Same key given to the restore action.
+    required: true
+  version:
+    description: Same version given to the restore action.
+    required: false
+    default: default
+  path:
+    description: Folder of the hxcpp compile cache.
+    required: false
+    default: ${{ github.workspace }}/.hxcpp_cache
+  prune:
+    description: Remove cached objects that the build did not link. Needs lime-addons installed with haxelib.
+    required: false
+    default: 'true'
+  prune-dirs:
+    description: Folders searched for the hxcpp link lists, separated by spaces.
+    required: false
+    default: export
+  cleanup:
+    description: Delete the older caches of the same key and branch. Needs the actions write permission.
+    required: false
+    default: 'true'
+
+outputs:
+  saved:
+    description: Whether a new cache was saved.
+    value: ${{ steps.check.outputs.changed }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check compile cache changes
+      id: check
+      shell: bash
+      run: |
+        cache="${{ inputs.path }}"
+        marker="${RUNNER_TEMP}/lime-addons-${{ inputs.key }}.marker"
+        if [ ! -d "$cache" ]; then
+          echo "changed=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        find "$cache" -type f \( -name "*.pch" -o -name "*.gch" \) -delete
+        if [ ! -f "$marker" ]; then
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        added="$(find "$cache" -type f -newer "$marker" | wc -l | tr -d ' ')"
+        echo "New cached objects: $added"
+        if [ "$added" != "0" ]; then
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "changed=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Prune unused objects
+      if: steps.check.outputs.changed == 'true' && inputs.prune == 'true'
+      shell: bash
+      run: |
+        if haxelib libpath lime-addons >/dev/null 2>&1; then
+          haxelib run lime-addons cache prune ${{ inputs.prune-dirs }} --cache "${{ inputs.path }}" || true
+        else
+          echo "lime-addons is not installed, skipping prune"
+        fi
+
+    - name: Save compile cache
+      if: steps.check.outputs.changed == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ inputs.path }}
+        key: lime-addons-v1-${{ inputs.key }}-${{ inputs.version }}-${{ github.ref_name }}-${{ github.run_id }}
+
+    - name: Delete older compile caches
+      if: steps.check.outputs.changed == 'true' && inputs.cleanup == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        prefix="lime-addons-v1-${{ inputs.key }}-"
+        current="lime-addons-v1-${{ inputs.key }}-${{ inputs.version }}-${{ github.ref_name }}-${{ github.run_id }}"
+        branch="-${{ github.ref_name }}-"
+        gh cache list --repo "${{ github.repository }}" --key "$prefix" --limit 100 --json id,key --jq '.[] | "\(.id) \(.key)"' 2>/dev/null | while read -r id key; do
+          [ "$key" = "$current" ] && continue
+          case "$key" in
+            *"$branch"[0-9]*) gh cache delete "$id" --repo "${{ github.repository }}" >/dev/null 2>&1 || true ;;
+          esac
+        done || true

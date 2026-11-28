@@ -1,0 +1,69 @@
+name: lime-addons restore
+description: Configures hxcpp for fast builds and restores the compile cache.
+
+inputs:
+  key:
+    description: Name that separates the caches, usually the platform.
+    required: true
+  version:
+    description: Extra part of the cache key, such as the hxcpp commit.
+    required: false
+    default: default
+  path:
+    description: Folder of the hxcpp compile cache.
+    required: false
+    default: ${{ github.workspace }}/.hxcpp_cache
+  size-mb:
+    description: Maximum size of the compile cache in megabytes.
+    required: false
+    default: '3072'
+  threads:
+    description: Compiler threads. Empty uses every core.
+    required: false
+    default: ''
+
+outputs:
+  cache-hit:
+    description: Whether a cache was restored.
+    value: ${{ steps.restore.outputs.cache-matched-key != '' }}
+  matched-key:
+    description: Key of the restored cache.
+    value: ${{ steps.restore.outputs.cache-matched-key }}
+
+runs:
+  using: composite
+  steps:
+    - name: Configure hxcpp
+      shell: bash
+      run: |
+        threads="${{ inputs.threads }}"
+        if [ -z "$threads" ]; then
+          threads="${NUMBER_OF_PROCESSORS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
+        fi
+        {
+          echo "HXCPP_COMPILE_CACHE=${{ inputs.path }}"
+          echo "HXCPP_COMPILE_THREADS=$threads"
+          echo "HXCPP_CACHE_MB=${{ inputs.size-mb }}"
+        } >> "$GITHUB_ENV"
+
+    - name: Restore compile cache
+      id: restore
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ inputs.path }}
+        key: lime-addons-v1-${{ inputs.key }}-${{ inputs.version }}-${{ github.ref_name }}-${{ github.run_id }}
+        restore-keys: |
+          lime-addons-v1-${{ inputs.key }}-${{ inputs.version }}-${{ github.ref_name }}-
+          lime-addons-v1-${{ inputs.key }}-${{ inputs.version }}-
+          lime-addons-v1-${{ inputs.key }}-
+
+    - name: Prepare compile cache
+      shell: bash
+      run: |
+        cache="${{ inputs.path }}"
+        mkdir -p "$cache"
+        find "$cache" -type f \( -name "*.pch" -o -name "*.gch" \) -delete
+        marker="${RUNNER_TEMP}/lime-addons-${{ inputs.key }}.marker"
+        sleep 1
+        touch "$marker"
+        echo "Restored $(find "$cache" -type f | wc -l | tr -d ' ') cached objects"
