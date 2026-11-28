@@ -92,7 +92,7 @@ Memory.format(Memory.used());
 FrameRate.matchDisplay();
 ```
 
-`GcTuner.enterGameplay()` keeps a memory reserve so the garbage collector runs less often while the game is running, and `finishLoading()` collects everything a loading screen left behind.
+`GcTuner.apply(BALANCED, true)` applies the balanced values after changing them, `GcTuner.enterGameplay()` keeps a bigger memory reserve so the garbage collector runs less often while the game is running, and `finishLoading()` collects everything a loading screen left behind.
 
 ## License
 

@@ -8,14 +8,16 @@ class GcTuner
 {
 	public static var mode(default, null):GcMode = BALANCED;
 
-	public static var balancedFreePercent:Int = 50;
-	public static var gameplayFreePercent:Int = 100;
-	public static var gameplayReserveMB:Int = #if mobile 24 #else 64 #end;
-	public static var lowMemoryFreePercent:Int = 20;
+	public static var balancedFreePercent:Int = 100;
+	public static var balancedReserveMB:Int = #if mobile 4 #else 10 #end;
+	public static var gameplayFreePercent:Int = #if mobile 100 #else 150 #end;
+	public static var gameplayReserveMB:Int = #if mobile 32 #else 96 #end;
+	public static var lowMemoryFreePercent:Int = 25;
+	public static var lowMemoryReserveMB:Int = 4;
 
-	public static function apply(value:GcMode):Void
+	public static function apply(value:GcMode, force:Bool = false):Void
 	{
-		if (value == mode) return;
+		if (value == mode && !force) return;
 		mode = value;
 
 		#if cpp
@@ -26,10 +28,10 @@ class GcTuner
 				Gc.setMinimumFreeSpace(gameplayReserveMB * 1024 * 1024);
 			case LOW_MEMORY:
 				Gc.setTargetFreeSpacePercentage(lowMemoryFreePercent);
-				Gc.setMinimumFreeSpace(0);
+				Gc.setMinimumFreeSpace(lowMemoryReserveMB * 1024 * 1024);
 			case LOADING, BALANCED:
 				Gc.setTargetFreeSpacePercentage(balancedFreePercent);
-				Gc.setMinimumFreeSpace(0);
+				Gc.setMinimumFreeSpace(balancedReserveMB * 1024 * 1024);
 		}
 		#end
 	}
