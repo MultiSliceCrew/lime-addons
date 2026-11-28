@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<project>
+	<haxedef name="lime-addons" />
+	<haxeflag name="--macro" value="lime.addons.macro.Setup.init()" />
+</project>

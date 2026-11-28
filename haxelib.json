@@ -1,0 +1,12 @@
+{
+	"name": "lime-addons",
+	"url": "https://github.com/BrenninhoTools/lime-addons",
+	"license": "MIT",
+	"tags": ["lime", "openfl", "flixel", "cpp", "hxcpp", "build", "cache", "performance", "ci"],
+	"description": "A Lime assistant for Haxe: faster hxcpp builds, compile cache tools for CI and runtime performance helpers.",
+	"version": "1.0.0",
+	"releasenote": "Automatic compile cache, build profiles, cache tools, GitHub Actions and runtime performance helpers.",
+	"classPath": "source",
+	"contributors": ["Brenninho123"],
+	"dependencies": {}
+}
