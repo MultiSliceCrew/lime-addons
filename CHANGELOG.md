@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- `Prewarm` sends textures to the GPU ahead of time, all at once or a few per frame, so the first frame that draws them does not stutter.
+- `-Dlime_addons_no_traces` removes every `trace()` from release builds. The `speed` profile does it too unless `-Dlime_addons_keep_traces` is set.
+- The restore action no longer waits a second before marking the cache.
+
 ## 1.0.0
 
 - Automatic hxcpp compile cache for every Lime build (`~/.hxcpp_cache`).

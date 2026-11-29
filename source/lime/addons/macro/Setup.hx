@@ -17,6 +17,13 @@ class Setup
 
 		setupCache();
 		setupProfile();
+		setupRelease();
+	}
+
+	static function setupRelease():Void
+	{
+		if (Context.defined("debug")) return;
+		if (has("lime_addons_no_traces")) Compiler.define("no-traces");
 	}
 
 	public static function has(name:String):Bool
@@ -95,6 +102,7 @@ class Setup
 				if (Context.defined("debug")) return;
 				Compiler.define("HXCPP_OPTIMIZE_LINK");
 				if (isApple()) Compiler.define("HXCPP_LTO_THIN");
+				if (!has("lime_addons_keep_traces")) Compiler.define("no-traces");
 			case "balanced":
 			default:
 				Context.warning('lime-addons: unknown profile "$name", use fast, balanced or speed', Context.currentPos());

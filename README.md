@@ -37,6 +37,10 @@ Once the library is added, every native build uses the hxcpp compile cache. Obje
 | `-Dlime_addons_profile=balanced` | Default hxcpp settings. |
 | `-Dlime_addons_profile=speed` | Link time optimization on release builds (thin LTO on Apple platforms). Slower to link, faster game. |
 
+### Release builds
+
+- `-Dlime_addons_no_traces` removes every `trace()` call from release builds, which makes the game a bit faster and smaller.
+
 ## Command line
 
 ```
@@ -90,7 +94,12 @@ GcTuner.lowMemory();
 Memory.format(Memory.used());
 
 FrameRate.matchDisplay();
+
+Prewarm.textures([bitmapA, bitmapB]);
+Prewarm.queueTextures(manyBitmaps);
 ```
+
+`Prewarm` sends textures to the GPU before they are drawn. `queueTextures` spreads the work over a few frames.
 
 `GcTuner.apply(BALANCED, true)` applies the balanced values after changing them, `GcTuner.enterGameplay()` keeps a bigger memory reserve so the garbage collector runs less often while the game is running, and `finishLoading()` collects everything a loading screen left behind.
 

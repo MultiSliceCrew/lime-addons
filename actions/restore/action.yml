@@ -64,6 +64,5 @@ runs:
         mkdir -p "$cache"
         find "$cache" -type f \( -name "*.pch" -o -name "*.gch" \) -delete
         marker="${RUNNER_TEMP}/lime-addons-${{ inputs.key }}.marker"
-        sleep 1
         touch "$marker"
         echo "Restored $(find "$cache" -type f | wc -l | tr -d ' ') cached objects"
