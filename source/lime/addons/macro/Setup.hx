@@ -18,6 +18,21 @@ class Setup
 		setupCache();
 		setupProfile();
 		setupRelease();
+		setupReport();
+	}
+
+	static function setupReport():Void
+	{
+		if (!has("lime_addons_report")) return;
+
+		var started = haxe.Timer.stamp();
+		Context.onAfterGenerate(function()
+		{
+			var seconds = Math.round((haxe.Timer.stamp() - started) * 100) / 100;
+			var target = Context.defined("android") ? "android" : (Context.defined("ios") ? "ios" : (Context.defined("windows") ? "windows" : (Context.defined("mac") ? "mac" : (Context.defined("linux") ? "linux" : "cpp"))));
+			var mode = Context.defined("debug") ? "debug" : "release";
+			Sys.println('lime-addons: $target $mode, profile $profile, compile cache ${cachePath == null ? "off" : cachePath}, Haxe finished in ${seconds}s');
+		});
 	}
 
 	static function setupRelease():Void
