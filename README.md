@@ -5,7 +5,7 @@ A Lime assistant for Haxe. It makes hxcpp builds faster on your machine and on G
 ## Install
 
 ```
-haxelib git lime-addons https://github.com/BrenninhoTools/lime-addons
+haxelib git lime-addons https://github.com/MultiSliceCrew/lime-addons
 ```
 
 Project.xml:
@@ -40,6 +40,7 @@ Once the library is added, every native build uses the hxcpp compile cache. Obje
 ### Release builds
 
 - `-Dlime_addons_no_traces` removes every `trace()` call from release builds, which makes the game a bit faster and smaller.
+- `-Dlime_addons_report` prints the target, profile, compile cache folder and how long Haxe took once the code is generated.
 
 ## Command line
 
@@ -62,13 +63,13 @@ permissions:
   actions: write
 
 steps:
-  - uses: BrenninhoTools/lime-addons/actions/restore@main
+  - uses: MultiSliceCrew/lime-addons/actions/restore@main
     with:
       key: android
 
   - run: haxelib run lime build android -release
 
-  - uses: BrenninhoTools/lime-addons/actions/save@main
+  - uses: MultiSliceCrew/lime-addons/actions/save@main
     if: always()
     with:
       key: android
@@ -97,9 +98,24 @@ FrameRate.matchDisplay();
 
 Prewarm.textures([bitmapA, bitmapB]);
 Prewarm.queueTextures(manyBitmaps);
+
+FrameRate.throttleInBackground(10);
+
+FrameStats.start();
+FrameStats.onSpike = ms -> trace('Hitch of $ms ms');
+trace(FrameStats.summary());
+
+Memory.watch(1.5 * 1024 * 1024 * 1024, used -> GcTuner.lowMemory());
+Memory.format(Memory.peak);
 ```
 
 `Prewarm` sends textures to the GPU before they are drawn. `queueTextures` spreads the work over a few frames.
+
+`FrameRate.throttleInBackground(rate)` drops the frame rate while the window is unfocused or minimized and restores it when the player comes back, which saves battery on laptops and phones.
+
+`FrameStats` measures the last frames (`sampleSize`, 240 by default) and reports the average FPS, the average and worst frame time, the 1% low FPS and how many frames took longer than `spikeThreshold` times the average. `onSpike` is called for each of those hitches.
+
+`Memory.watch(limit, callback)` calls `callback` once when the memory used goes over `limit`, and again only after it drops below 90% of it. `Memory.peak` keeps the highest value seen by `Memory.sample()` and the watchers.
 
 `GcTuner.apply(BALANCED, true)` applies the balanced values after changing them, `GcTuner.enterGameplay()` keeps a bigger memory reserve so the garbage collector runs less often while the game is running, and `finishLoading()` collects everything a loading screen left behind.
 

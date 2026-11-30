@@ -2,7 +2,7 @@ package lime.addons;
 
 class LimeAddons
 {
-	public static inline var VERSION:String = "1.0.0";
+	public static inline var VERSION:String = "1.2.0";
 
 	public static var profile(get, never):String;
 	public static var buildTime(get, never):Date;

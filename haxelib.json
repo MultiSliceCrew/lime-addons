@@ -1,11 +1,11 @@
 {
 	"name": "lime-addons",
-	"url": "https://github.com/BrenninhoTools/lime-addons",
+	"url": "https://github.com/MultiSliceCrew/lime-addons",
 	"license": "MIT",
 	"tags": ["lime", "openfl", "flixel", "cpp", "hxcpp", "build", "cache", "performance", "ci"],
 	"description": "A Lime assistant for Haxe: faster hxcpp builds, compile cache tools for CI and runtime performance helpers.",
-	"version": "1.1.0",
-	"releasenote": "Texture prewarming, trace stripping for release builds and a faster restore action.",
+	"version": "1.2.0",
+	"releasenote": "Frame stats, background frame rate throttling, memory watchers and a build report.",
 	"classPath": "source",
 	"contributors": ["Brenninho123"],
 	"dependencies": {}

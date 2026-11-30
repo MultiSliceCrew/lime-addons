@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+- `FrameStats` reports FPS, average and worst frame time, 1% lows and hitches, with an `onSpike` callback.
+- `FrameRate.throttleInBackground()` lowers the frame rate while the window is unfocused or minimized.
+- `Memory.watch()`, `Memory.peak`, `Memory.sample()` and `Memory.megabytes()`.
+- `-Dlime_addons_report` prints a short build summary after Haxe generates the code.
+- `LimeAddons.VERSION` now matches the library version.
+- The repository moved to MultiSliceCrew.
+
 ## 1.1.0
 
 - `Prewarm` sends textures to the GPU ahead of time, all at once or a few per frame, so the first frame that draws them does not stutter.
