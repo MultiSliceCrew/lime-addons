@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+
+- `Jobs` runs work on background threads and calls back on the main thread, with `all()` for many jobs at once.
+- `FrameBudget` spreads main thread work over frames with a time budget per frame.
+- `Profiler` measures labeled parts of the game and prints a report.
+- `haxelib run lime-addons assets` reports asset sizes by type, the biggest files, images too big for one texture and duplicate files.
+- New `haxelib` GitHub action that caches the project's libraries and installs them only when they change.
+- Command line sizes under 1 MB are shown in KB.
+
 ## 1.2.0
 
 - `FrameStats` reports FPS, average and worst frame time, 1% lows and hitches, with an `onSpike` callback.

@@ -51,7 +51,10 @@ haxelib run lime-addons cache prune export
 haxelib run lime-addons cache clear
 haxelib run lime-addons env
 haxelib run lime-addons doctor
+haxelib run lime-addons assets assets --top 20 --duplicates
 ```
+
+`assets` shows how much space each file type takes, the biggest files, PNG images bigger than `--max-size` pixels (4096 by default, too big for one texture on some phones) and, with `--duplicates`, files with the same contents.
 
 `cache prune` reads the link lists hxcpp writes in the build folders and deletes the cached objects that the build no longer uses, which keeps the cache small.
 
@@ -78,6 +81,16 @@ steps:
 - `restore` sets `HXCPP_COMPILE_CACHE`, `HXCPP_COMPILE_THREADS` and `HXCPP_CACHE_MB`, restores the newest cache and removes stale precompiled headers.
 - `save` only uploads when the build compiled new objects, prunes the objects that were not linked and deletes the older caches of the same branch.
 - `version` can hold the hxcpp commit so a new hxcpp starts a new cache.
+
+The `haxelib` action restores the project's libraries (the `.haxelib` folder of hmm) from the cache, and installs and saves them only when `hmm.json` or the other listed files change:
+
+```yaml
+  - uses: MultiSliceCrew/lime-addons/actions/haxelib@main
+    with:
+      key: haxe-4.3.7
+```
+
+`install` replaces the install command, `files` changes which files decide the key and `path` changes the libraries folder.
 
 ## Runtime helpers
 
@@ -118,6 +131,32 @@ Memory.format(Memory.peak);
 `Memory.watch(limit, callback)` calls `callback` once when the memory used goes over `limit`, and again only after it drops below 90% of it. `Memory.peak` keeps the highest value seen by `Memory.sample()` and the watchers.
 
 `GcTuner.apply(BALANCED, true)` applies the balanced values after changing them, `GcTuner.enterGameplay()` keeps a bigger memory reserve so the garbage collector runs less often while the game is running, and `finishLoading()` collects everything a loading screen left behind.
+
+### Background work, frame budgets and profiling
+
+```haxe
+import lime.addons.FrameBudget;
+import lime.addons.Jobs;
+import lime.addons.Profiler;
+
+Jobs.run(() -> parseChart(text), chart -> startSong(chart), error -> trace(error));
+Jobs.all([() -> loadA(), () -> loadB()], results -> trace(results));
+
+FrameBudget.budgetMs = 3;
+FrameBudget.each(sprites, sprite -> sprite.prepare(), () -> trace("ready"));
+FrameBudget.addStep(() -> buildNextChunk());
+
+Profiler.begin("notes");
+updateNotes();
+Profiler.end("notes");
+trace(Profiler.report());
+```
+
+`Jobs` runs work on a Lime thread pool (`maxThreads`, 2 by default) and calls back on the main thread; on targets without threads it runs the work right away. The work must not touch display objects.
+
+`FrameBudget` runs queued main thread work for at most `budgetMs` milliseconds each frame. `add()` runs a task once, `addStep()` runs it every frame until it returns `true`, `each()` spreads a loop over frames and `flush()` finishes everything at once.
+
+`Profiler` keeps the calls, average, worst and total time of each label. `measure()` times a function and `add()` records a time measured elsewhere.
 
 ## License
 
