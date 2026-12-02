@@ -14,6 +14,8 @@ typedef CacheFile =
 
 class Run
 {
+	static inline var VERSION:String = "1.3.0";
+
 	static var windows:Bool = Sys.systemName() == "Windows";
 
 	public static function main():Void
@@ -36,8 +38,10 @@ class Run
 				env(args);
 			case "doctor":
 				doctor();
+			case "assets":
+				assets(args);
 			case "version":
-				Sys.println("1.0.0");
+				Sys.println(VERSION);
 			default:
 				help();
 		}
@@ -45,7 +49,7 @@ class Run
 
 	static function help():Void
 	{
-		Sys.println("lime-addons 1.0.0");
+		Sys.println('lime-addons $VERSION');
 		Sys.println("");
 		Sys.println("Usage: haxelib run lime-addons <command>");
 		Sys.println("");
@@ -58,6 +62,8 @@ class Run
 		Sys.println("                                Keep only the objects linked by the builds in <dirs>");
 		Sys.println("  env [--github]                Print the hxcpp variables for fast builds");
 		Sys.println("  doctor                        Check the build setup");
+		Sys.println("  assets [dir] [--top n] [--duplicates] [--max-size px]");
+		Sys.println("                                Report asset sizes, big images and duplicate files");
 	}
 
 	static function option(args:Array<String>, name:String):Null<String>
@@ -160,6 +166,7 @@ class Run
 
 	static function megabytes(bytes:Float):String
 	{
+		if (bytes < 1024 * 1024) return Std.string(Math.round(bytes / 1024 * 10) / 10) + " KB";
 		return Std.string(Math.round(bytes / 1024 / 1024 * 10) / 10) + " MB";
 	}
 
@@ -389,7 +396,7 @@ class Run
 
 	static function doctor():Void
 	{
-		Sys.println("lime-addons 1.0.0");
+		Sys.println('lime-addons $VERSION');
 		Sys.println('Host: ${Sys.systemName()}');
 		var haxe = read("haxe", ["--version"]);
 		Sys.println('Haxe: ${haxe == null ? "not found" : haxe}');
@@ -406,6 +413,137 @@ class Run
 		{
 			var value = Sys.getEnv(name);
 			if (value != null && value != "") Sys.println('$name: $value');
+		}
+	}
+
+	static function assets(args:Array<String>):Void
+	{
+		var top = Std.parseInt(option(args, "--top") ?? "15");
+		var maxSize = Std.parseInt(option(args, "--max-size") ?? "4096");
+		var duplicates = args.remove("--duplicates");
+		var root = Path.normalize(args.length > 0 ? args[0] : "assets");
+		if (!FileSystem.exists(root) || !FileSystem.isDirectory(root))
+		{
+			Sys.println('No folder at $root');
+			Sys.exit(1);
+		}
+
+		var files:Array<CacheFile> = [];
+		walk(root, files);
+		var total = 0.0;
+		var byExtension = new Map<String, {count:Int, size:Float}>();
+		for (file in files)
+		{
+			total += file.size;
+			var extension = Path.extension(file.path).toLowerCase();
+			if (extension == "") extension = "(none)";
+			var entry = byExtension.get(extension);
+			if (entry == null)
+			{
+				entry = {count: 0, size: 0};
+				byExtension.set(extension, entry);
+			}
+			entry.count++;
+			entry.size += file.size;
+		}
+
+		Sys.println('Assets: $root');
+		Sys.println('Files: ${files.length}');
+		Sys.println('Size: ${megabytes(total)}');
+		Sys.println("");
+		Sys.println("By type:");
+		var extensions = [for (name in byExtension.keys()) name];
+		extensions.sort((a, b) -> byExtension.get(b).size > byExtension.get(a).size ? 1 : -1);
+		for (name in extensions)
+		{
+			var entry = byExtension.get(name);
+			Sys.println('  .$name: ${entry.count} files, ${megabytes(entry.size)}');
+		}
+
+		Sys.println("");
+		Sys.println('Biggest files:');
+		files.sort((a, b) -> b.size > a.size ? 1 : (b.size < a.size ? -1 : 0));
+		for (index in 0...Std.int(Math.min(top ?? 15, files.length)))
+			Sys.println('  ${megabytes(files[index].size)}  ${files[index].path.substr(root.length + 1)}');
+
+		var big = [];
+		for (file in files)
+		{
+			if (!file.path.toLowerCase().endsWith(".png")) continue;
+			var size = pngSize(file.path);
+			if (size != null && (size.width > (maxSize ?? 4096) || size.height > (maxSize ?? 4096)))
+				big.push('  ${size.width}x${size.height}  ${file.path.substr(root.length + 1)}');
+		}
+		if (big.length > 0)
+		{
+			Sys.println("");
+			Sys.println('Images bigger than ${maxSize}px (some phones cannot load them as one texture):');
+			for (line in big)
+				Sys.println(line);
+		}
+
+		if (duplicates)
+		{
+			var bySize = new Map<String, Array<String>>();
+			for (file in files)
+			{
+				if (file.size <= 0) continue;
+				var key = Std.string(file.size);
+				if (!bySize.exists(key)) bySize.set(key, []);
+				bySize.get(key).push(file.path);
+			}
+			var groups = [];
+			var wasted = 0.0;
+			for (key => paths in bySize)
+			{
+				if (paths.length < 2) continue;
+				var byHash = new Map<String, Array<String>>();
+				for (path in paths)
+				{
+					var hash = haxe.crypto.Md5.make(File.getBytes(path)).toHex();
+					if (!byHash.exists(hash)) byHash.set(hash, []);
+					byHash.get(hash).push(path);
+				}
+				for (same in byHash)
+				{
+					if (same.length < 2) continue;
+					groups.push(same);
+					wasted += Std.parseFloat(key) * (same.length - 1);
+				}
+			}
+			Sys.println("");
+			if (groups.length == 0)
+			{
+				Sys.println("No duplicate files");
+			}
+			else
+			{
+				Sys.println('Duplicate files (${megabytes(wasted)} could be saved):');
+				for (same in groups)
+				{
+					Sys.println('  ${same[0].substr(root.length + 1)}');
+					for (index in 1...same.length)
+						Sys.println('    = ${same[index].substr(root.length + 1)}');
+				}
+			}
+		}
+	}
+
+	static function pngSize(path:String):Null<{width:Int, height:Int}>
+	{
+		try
+		{
+			var input = File.read(path, true);
+			var header = input.read(24);
+			input.close();
+			if (header.length < 24 || header.get(1) != 0x50 || header.get(2) != 0x4E || header.get(3) != 0x47) return null;
+			var width = (header.get(16) << 24) | (header.get(17) << 16) | (header.get(18) << 8) | header.get(19);
+			var height = (header.get(20) << 24) | (header.get(21) << 16) | (header.get(22) << 8) | header.get(23);
+			return {width: width, height: height};
+		}
+		catch (e:Dynamic)
+		{
+			return null;
 		}
 	}
 }
