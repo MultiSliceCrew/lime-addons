@@ -1,0 +1,75 @@
+name: lime-addons haxelib
+description: Restores the project's Haxe libraries from the cache, installs them when they changed and saves them back.
+
+inputs:
+  path:
+    description: Folder that holds the libraries.
+    required: false
+    default: .haxelib
+  files:
+    description: Files that list the libraries. Their contents decide the cache key.
+    required: false
+    default: |
+      hmm.json
+      haxelib.json
+      Project.xml
+      project.hxp
+  install:
+    description: Command that installs the libraries when the cache missed. Empty runs hmm install when hmm.json exists.
+    required: false
+    default: ''
+  key:
+    description: Extra part of the cache key, such as the Haxe version.
+    required: false
+    default: default
+
+outputs:
+  cache-hit:
+    description: Whether the libraries came from the cache.
+    value: ${{ steps.restore.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Hash library files
+      id: hash
+      shell: bash
+      run: |
+        list=""
+        while IFS= read -r file; do
+          file="$(echo "$file" | xargs)"
+          [ -n "$file" ] && [ -f "$file" ] && list="$list $file"
+        done <<< "${{ inputs.files }}"
+        if [ -n "$list" ]; then
+          hash=$(cat $list | sha256sum | cut -c1-16)
+        else
+          hash=none
+        fi
+        echo "hash=$hash" >> "$GITHUB_OUTPUT"
+
+    - name: Restore libraries
+      id: restore
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ inputs.path }}
+        key: lime-addons-haxelib-v1-${{ runner.os }}-${{ inputs.key }}-${{ steps.hash.outputs.hash }}
+
+    - name: Install libraries
+      if: steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        mkdir -p "${{ inputs.path }}"
+        if [ -n "${{ inputs.install }}" ]; then
+          ${{ inputs.install }}
+        elif [ -f hmm.json ]; then
+          haxelib --global install hmm --quiet
+          haxelib --global run hmm setup
+          hmm install --quiet
+        fi
+
+    - name: Save libraries
+      if: steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ inputs.path }}
+        key: lime-addons-haxelib-v1-${{ runner.os }}-${{ inputs.key }}-${{ steps.hash.outputs.hash }}
