@@ -158,6 +158,33 @@ trace(Profiler.report());
 
 `Profiler` keeps the calls, average, worst and total time of each label. `measure()` times a function and `add()` records a time measured elsewhere.
 
+### Loading, adaptive quality and caches
+
+```haxe
+import lime.addons.AdaptiveQuality;
+import lime.addons.AssetQueue;
+import lime.addons.LruCache;
+
+var queue = new AssetQueue();
+queue.addImage("assets/images/stage.png", image -> stageImage = image);
+queue.addText("assets/data/chart.json", text -> chartText = text);
+queue.onProgress = progress -> bar.scale.x = progress;
+queue.onComplete = () -> startSong();
+queue.start();
+
+AdaptiveQuality.onChange = (level, previous) -> applyQuality(level);
+AdaptiveQuality.start(3, 60);
+
+var cache = new LruCache<BitmapData>(0, 256 * 1024 * 1024, bitmap -> bitmap.width * bitmap.height * 4);
+cache.onEvict = (key, bitmap) -> bitmap.dispose();
+```
+
+`AssetQueue` reads files and decodes images on `Jobs` threads and reports progress on the main thread. Files are read from disk first and from Lime assets after.
+
+`AdaptiveQuality` follows the frame rate and lowers the level after `lowerAfter` seconds below `targetFps * lowerBelow`, and raises it after `raiseAfter` seconds at `targetFps * raiseAbove`, waiting `cooldown` seconds between changes. Level `levels - 1` is the best quality.
+
+`LruCache` drops the least recently used entries when it holds more than `maxEntries` or more than `maxSize` (measured by `sizeOf`), and counts hits and misses.
+
 ## License
 
 MIT

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- `AssetQueue` loads files, text and images in the background with progress and error callbacks.
+- `AdaptiveQuality` raises or lowers a quality level from the frame rate, with thresholds, delays and a cooldown.
+- `LruCache` keeps the most recently used values within an entry count or size budget.
+
 ## 1.3.0
 
 - `Jobs` runs work on background threads and calls back on the main thread, with `all()` for many jobs at once.
