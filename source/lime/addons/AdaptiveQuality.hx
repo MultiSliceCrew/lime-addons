@@ -90,7 +90,7 @@ class AdaptiveQuality
 		var app = lime.app.Application.current;
 		if (app == null) return;
 		hooked = true;
-		app.onUpdate.add(function(deltaTime:Int):Void tick(deltaTime / 1000));
+		app.onUpdate.add(function(deltaTime):Void tick(deltaTime / 1000));
 		#end
 	}
 }
