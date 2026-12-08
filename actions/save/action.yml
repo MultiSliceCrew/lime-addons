@@ -49,7 +49,7 @@ runs:
           echo "changed=true" >> "$GITHUB_OUTPUT"
           exit 0
         fi
-        added="$(find "$cache" -type f -newer "$marker" | wc -l | tr -d ' ')"
+        added="$(find "$cache" -type f -newer "$marker" ! -name usage.txt ! -name "*.tmp" | wc -l | tr -d ' ')"
         echo "New cached objects: $added"
         if [ "$added" != "0" ]; then
           echo "changed=true" >> "$GITHUB_OUTPUT"
