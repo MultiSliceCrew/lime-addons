@@ -52,9 +52,12 @@ haxelib run lime-addons cache clear
 haxelib run lime-addons env
 haxelib run lime-addons doctor
 haxelib run lime-addons assets assets --top 20 --duplicates
+haxelib run lime-addons size export/release/android/bin/app/build/outputs/apk/release/app-release.apk
 ```
 
 `assets` shows how much space each file type takes, the biggest files, PNG images bigger than `--max-size` pixels (4096 by default, too big for one texture on some phones) and, with `--duplicates`, files with the same contents.
+
+`size` lists what takes space inside an APK, AAB, IPA or zip (or a folder), grouped by folder with `--depth`, with the biggest files and how well each one compresses.
 
 `cache prune` reads the link lists hxcpp writes in the build folders and deletes the cached objects that the build no longer uses, which keeps the cache small.
 
@@ -184,6 +187,27 @@ cache.onEvict = (key, bitmap) -> bitmap.dispose();
 `AdaptiveQuality` follows the frame rate and lowers the level after `lowerAfter` seconds below `targetFps * lowerBelow`, and raises it after `raiseAfter` seconds at `targetFps * raiseAbove`, waiting `cooldown` seconds between changes. Level `levels - 1` is the best quality.
 
 `LruCache` drops the least recently used entries when it holds more than `maxEntries` or more than `maxSize` (measured by `sizeOf`), and counts hits and misses.
+
+### Hitches, stalls and startup time
+
+```haxe
+HitchDetector.start();
+HitchDetector.mark("loading song");
+trace(HitchDetector.report());
+
+Watchdog.timeoutSeconds = 4;
+Watchdog.onStall = waited -> trace('Main thread stuck for $waited ms');
+Watchdog.start();
+
+StartupTimer.mark("assets");
+StartupTimer.mark("save data");
+StartupTimer.finish();
+trace(StartupTimer.report());
+```
+
+- `HitchDetector` records frames longer than `thresholdMs` (50 ms) for the last `windowSeconds`, tagged with the label from `mark()`, and groups them with `byLabel()` and `report()`.
+- `Watchdog` checks from a background thread that the main loop is still running and calls `onStall` once when it stops for `timeoutSeconds`, then `onRecover` with how long it was stuck. Callbacks run on the watchdog thread.
+- `StartupTimer` measures each startup phase from the moment the game started and finds the slowest one.
 
 ## License
 

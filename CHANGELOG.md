@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0
+
+- `HitchDetector` records long frames with a label and reports them grouped by label.
+- `Watchdog` notices from a background thread when the main loop stops and when it comes back.
+- `StartupTimer` measures startup phases and reports the slowest one.
+- `haxelib run lime-addons size` shows what takes space in an APK, AAB, IPA, zip or folder.
+
 ## 1.4.0
 
 - `AssetQueue` loads files, text and images in the background with progress and error callbacks.
