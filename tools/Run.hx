@@ -14,7 +14,7 @@ typedef CacheFile =
 
 class Run
 {
-	static inline var VERSION:String = "1.3.0";
+	static inline var VERSION:String = "1.5.0";
 
 	static var windows:Bool = Sys.systemName() == "Windows";
 
@@ -40,6 +40,8 @@ class Run
 				doctor();
 			case "assets":
 				assets(args);
+			case "size":
+				size(args);
 			case "version":
 				Sys.println(VERSION);
 			default:
@@ -64,6 +66,88 @@ class Run
 		Sys.println("  doctor                        Check the build setup");
 		Sys.println("  assets [dir] [--top n] [--duplicates] [--max-size px]");
 		Sys.println("                                Report asset sizes, big images and duplicate files");
+		Sys.println("  size <apk|ipa|aab|zip|dir> [--top n] [--depth n]");
+		Sys.println("                                Show what takes space in a build package or folder");
+	}
+
+	static function size(args:Array<String>):Void
+	{
+		var top = Std.parseInt(option(args, "--top") ?? "15");
+		var depth = Std.parseInt(option(args, "--depth") ?? "2");
+		if (args.length == 0)
+		{
+			Sys.println("Usage: haxelib run lime-addons size <apk|ipa|aab|zip|dir> [--top n] [--depth n]");
+			Sys.exit(1);
+		}
+		var target = Path.normalize(args[0]);
+		if (!FileSystem.exists(target))
+		{
+			Sys.println('Nothing at $target');
+			Sys.exit(1);
+		}
+		var entries:Array<{path:String, size:Float, packed:Float}> = [];
+		if (FileSystem.isDirectory(target))
+		{
+			var files:Array<CacheFile> = [];
+			walk(target, files);
+			for (file in files)
+				entries.push({path: file.path.substr(target.length + 1).replace("\\", "/"), size: file.size, packed: file.size});
+		}
+		else
+		{
+			var input = File.read(target, true);
+			try
+			{
+				for (entry in haxe.zip.Reader.readZip(input))
+					if (!entry.fileName.endsWith("/")) entries.push({path: entry.fileName, size: entry.fileSize, packed: entry.data != null ? entry.data.length : entry.fileSize});
+			}
+			catch (e:Dynamic)
+			{
+				input.close();
+				Sys.println('Could not read $target as a zip package: $e');
+				Sys.exit(1);
+			}
+			input.close();
+		}
+		var total = 0.0;
+		var packed = 0.0;
+		var groups = new Map<String, {size:Float, packed:Float, count:Int}>();
+		for (entry in entries)
+		{
+			total += entry.size;
+			packed += entry.packed;
+			var parts = entry.path.split("/");
+			var key = parts.slice(0, Std.int(Math.min(depth, parts.length - 1))).join("/");
+			if (key == "") key = "(root)";
+			var group = groups.get(key);
+			if (group == null)
+			{
+				group = {size: 0, packed: 0, count: 0};
+				groups.set(key, group);
+			}
+			group.size += entry.size;
+			group.packed += entry.packed;
+			group.count++;
+		}
+		Sys.println('$target: ${entries.length} files, ${megabytes(total)} unpacked, ${megabytes(packed)} stored');
+		Sys.println("");
+		var keys = [for (key in groups.keys()) key];
+		keys.sort((a, b) -> Reflect.compare(groups.get(b).packed, groups.get(a).packed));
+		for (key in keys)
+		{
+			var group = groups.get(key);
+			var share = packed > 0 ? Math.round(group.packed / packed * 1000) / 10 : 0;
+			Sys.println('  ${megabytes(group.packed).lpad(" ", 10)}  ${Std.string(share).lpad(" ", 5)}%  ${Std.string(group.count).lpad(" ", 6)} files  $key');
+		}
+		Sys.println("");
+		Sys.println('Biggest files:');
+		entries.sort((a, b) -> Reflect.compare(b.packed, a.packed));
+		for (i in 0...Std.int(Math.min(top, entries.length)))
+		{
+			var entry = entries[i];
+			var ratio = entry.size > 0 ? Math.round(entry.packed / entry.size * 100) : 100;
+			Sys.println('  ${megabytes(entry.packed).lpad(" ", 10)}  ${Std.string(ratio).lpad(" ", 3)}% of ${megabytes(entry.size)}  ${entry.path}');
+		}
 	}
 
 	static function option(args:Array<String>, name:String):Null<String>
