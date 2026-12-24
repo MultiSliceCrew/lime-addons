@@ -22,6 +22,11 @@ inputs:
     required: false
     default: ''
 
+  jumbo:
+    description: Joins the generated C++ files in chunks so clean builds are 2 to 3 times faster. A number sets the chunk count and "off" turns it off. Needs the MultiSliceCrew hxcpp.
+    required: false
+    default: auto
+
 outputs:
   cache-hit:
     description: Whether a cache was restored.
@@ -44,6 +49,9 @@ runs:
           echo "HXCPP_COMPILE_CACHE=${{ inputs.path }}"
           echo "HXCPP_COMPILE_THREADS=$threads"
           echo "HXCPP_CACHE_MB=${{ inputs.size-mb }}"
+          if [ "${{ inputs.jumbo }}" != "off" ]; then
+            echo "HXCPP_JUMBO=${{ inputs.jumbo }}"
+          fi
         } >> "$GITHUB_ENV"
 
     - name: Restore compile cache

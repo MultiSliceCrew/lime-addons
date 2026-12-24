@@ -45,8 +45,10 @@ class Profiler
 	public static function end(label:String):Float
 	{
 		if (!enabled || !started.exists(label)) return 0;
-		var ms = (Timer.stamp() - started.get(label)) * 1000;
+		var start = started.get(label);
+		var ms = (Timer.stamp() - start) * 1000;
 		started.remove(label);
+		TraceRecorder.add(label, start, ms / 1000);
 		add(label, ms);
 		return ms;
 	}
@@ -56,7 +58,9 @@ class Profiler
 		if (!enabled) return work();
 		var start = Timer.stamp();
 		var result = work();
-		add(label, (Timer.stamp() - start) * 1000);
+		var ms = (Timer.stamp() - start) * 1000;
+		TraceRecorder.add(label, start, ms / 1000);
+		add(label, ms);
 		return result;
 	}
 

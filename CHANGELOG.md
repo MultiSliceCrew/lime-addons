@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0
+
+- Clean builds are 2 to 3 times faster with `-Dlime_addons_jumbo=auto`, which the `fast` profile and the `restore` action turn on. It needs the MultiSliceCrew hxcpp.
+- `haxelib run lime-addons start-test` opens an APK on a simulated Android and tells if the game crashes, closes or does not draw, with the native stack of the crash. The `start-test` action does it on GitHub Actions.
+- `haxelib run lime-addons check` finds what keeps an APK or AAB from installing or opening.
+- `TraceRecorder` records frames, memory, threads and measured parts to a file for ui.perfetto.dev.
+- `size` reads only the index of the package, so it is instant and no longer loads the whole file into memory.
+
 ## 1.5.0
 
 - `HitchDetector` records long frames with a label and reports them grouped by label.

@@ -1,0 +1,72 @@
+name: lime-addons start test
+description: Opens an Android package on a simulated Android and fails when the game crashes, closes or does not draw. Runs on Linux.
+
+inputs:
+  apk:
+    description: Package to open. Accepts a pattern, the first match is used.
+    required: true
+  seconds:
+    description: How long the game has to stay open.
+    required: false
+    default: '90'
+  frames:
+    description: Frames it has to draw in that time.
+    required: false
+    default: '60'
+  package:
+    description: Application id told to the game.
+    required: false
+    default: app
+  taps:
+    description: Touches as second,x,y;second,x,y on a 2304x1440 screen.
+    required: false
+    default: ''
+  check:
+    description: Look for problems in the package before opening it.
+    required: false
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - name: Install the simulator
+      shell: bash
+      run: |
+        missing=()
+        command -v qemu-aarch64 >/dev/null || missing+=(qemu-user)
+        command -v clang >/dev/null || missing+=(clang)
+        { command -v ld.lld || ls /usr/lib/llvm-*/bin/ld.lld; } >/dev/null 2>&1 || missing+=(lld)
+        command -v neko >/dev/null || missing+=(neko)
+        if [ "${#missing[@]}" -gt 0 ]; then
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends "${missing[@]}" >/dev/null
+        fi
+
+    - name: Restore the Android system
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/lime-addons/android-sim/system-*
+        key: lime-addons-android-sim-v1
+
+    - name: Check the package
+      if: inputs.check == 'true'
+      shell: bash
+      run: |
+        apk="$(ls ${{ inputs.apk }} | head -n 1)"
+        neko "${{ github.action_path }}/../../run.n" check "$apk"
+
+    - name: Open the game
+      shell: bash
+      run: |
+        apk="$(ls ${{ inputs.apk }} | head -n 1)"
+        bash "${{ github.action_path }}/../../android-sim/start-test.sh" "$apk" \
+          --seconds "${{ inputs.seconds }}" --frames "${{ inputs.frames }}" --package "${{ inputs.package }}" --taps "${{ inputs.taps }}" \
+          --log "$RUNNER_TEMP/start-test.log"
+
+    - name: Upload the log
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: start-test-log
+        path: ${{ runner.temp }}/start-test.log
+        if-no-files-found: ignore

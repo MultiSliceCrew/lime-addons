@@ -11,12 +11,15 @@ class Setup
 	public static var cachePath(default, null):String = null;
 	public static var profile(default, null):String = "balanced";
 
+	static var jumbo:Null<String> = null;
+
 	public static function init():Void
 	{
 		if (Context.defined("display") || !Context.defined("cpp")) return;
 
 		setupCache();
 		setupProfile();
+		setupJumbo();
 		setupRelease();
 		setupReport();
 	}
@@ -102,8 +105,16 @@ class Setup
 		}
 	}
 
+	static function setupJumbo():Void
+	{
+		if (jumbo == null || has("HXCPP_JUMBO") || has("HXCPP_NO_JUMBO")) return;
+		if (jumbo == "0" || jumbo == "off" || jumbo == "false") return;
+		Compiler.define("HXCPP_JUMBO", jumbo == "1" ? "auto" : jumbo);
+	}
+
 	static function setupProfile():Void
 	{
+		jumbo = value("lime_addons_jumbo");
 		var name = value("lime_addons_profile");
 		if (name == null) return;
 
@@ -113,6 +124,7 @@ class Setup
 		{
 			case "fast":
 				Compiler.define("HXCPP_FAST_LINK");
+				if (jumbo == null) jumbo = "auto";
 			case "speed":
 				if (Context.defined("debug")) return;
 				Compiler.define("HXCPP_OPTIMIZE_LINK");

@@ -28,12 +28,13 @@ Once the library is added, every native build uses the hxcpp compile cache. Obje
 - `-Dlime_addons_cache=<dir>` changes the folder.
 - `-Dlime_addons_cache_mb=<size>` changes the maximum size (default 4096 MB).
 - `-Dlime_addons_no_cache` turns the cache off.
+- `-Dlime_addons_jumbo=auto` joins the generated C++ files in chunks, so clean builds compile 2 to 3 times faster. A number sets how many chunks there are and `off` keeps the files separate. It needs the [MultiSliceCrew hxcpp](https://github.com/MultiSliceCrew/hxcpp), other versions ignore it.
 
 ### Build profiles
 
 | Define | Effect |
 | --- | --- |
-| `-Dlime_addons_profile=fast` | Faster linking (`HXCPP_FAST_LINK`). |
+| `-Dlime_addons_profile=fast` | Faster linking (`HXCPP_FAST_LINK`) and jumbo chunks. |
 | `-Dlime_addons_profile=balanced` | Default hxcpp settings. |
 | `-Dlime_addons_profile=speed` | Link time optimization on release builds (thin LTO on Apple platforms). Slower to link, faster game. |
 
@@ -53,11 +54,17 @@ haxelib run lime-addons env
 haxelib run lime-addons doctor
 haxelib run lime-addons assets assets --top 20 --duplicates
 haxelib run lime-addons size export/release/android/bin/app/build/outputs/apk/release/app-release.apk
+haxelib run lime-addons check app-release.apk
+haxelib run lime-addons start-test app-release.apk --seconds 90 --frames 60
 ```
 
 `assets` shows how much space each file type takes, the biggest files, PNG images bigger than `--max-size` pixels (4096 by default, too big for one texture on some phones) and, with `--duplicates`, files with the same contents.
 
 `size` lists what takes space inside an APK, AAB, IPA or zip (or a folder), grouped by folder with `--depth`, with the biggest files and how well each one compresses.
+
+`check` finds what keeps an APK or AAB from installing or opening: libraries that are missing or built for another processor, C++ functions that do not exist in the packaged libraries, text relocations, relocations that need a newer Android than the minimum version, pages of 4 KB on 64-bit devices, wrong alignment inside the package and a missing signature.
+
+`start-test` opens an ARM64 APK made with Lime on a simulated Android, without a device, and fails when the game crashes, closes or draws less than `--frames` frames in `--seconds`. A crash prints the signal and the native stack. It runs the real libraries of the APK with the C library of Android over `qemu-aarch64`, so it finds crashes that only happen on ARM. The screen and the sound are replaced by empty ones and there is no Java code, so it does not show pictures or test Java extensions. It needs Linux with `qemu-user`, `clang` and `lld`.
 
 `cache prune` reads the link lists hxcpp writes in the build folders and deletes the cached objects that the build no longer uses, which keeps the cache small.
 
@@ -81,7 +88,7 @@ steps:
       key: android
 ```
 
-- `restore` sets `HXCPP_COMPILE_CACHE`, `HXCPP_COMPILE_THREADS` and `HXCPP_CACHE_MB`, restores the newest cache and removes stale precompiled headers.
+- `restore` sets `HXCPP_COMPILE_CACHE`, `HXCPP_COMPILE_THREADS`, `HXCPP_CACHE_MB` and `HXCPP_JUMBO` (the `jumbo` input, `auto` by default and `off` to turn it off), restores the newest cache and removes stale precompiled headers.
 - `save` only uploads when the build compiled new objects, prunes the objects that were not linked and deletes the older caches of the same branch.
 - `version` can hold the hxcpp commit so a new hxcpp starts a new cache.
 
@@ -94,6 +101,16 @@ The `haxelib` action restores the project's libraries (the `.haxelib` folder of 
 ```
 
 `install` replaces the install command, `files` changes which files decide the key and `path` changes the libraries folder.
+
+The `start-test` action runs `check` and `start-test` on an APK in a Linux job and uploads the log:
+
+```yaml
+  - uses: MultiSliceCrew/lime-addons/actions/start-test@main
+    with:
+      apk: build/*.apk
+      seconds: 90
+      frames: 60
+```
 
 ## Runtime helpers
 
@@ -208,6 +225,20 @@ trace(StartupTimer.report());
 - `HitchDetector` records frames longer than `thresholdMs` (50 ms) for the last `windowSeconds`, tagged with the label from `mark()`, and groups them with `byLabel()` and `report()`.
 - `Watchdog` checks from a background thread that the main loop is still running and calls `onStall` once when it stops for `timeoutSeconds`, then `onRecover` with how long it was stuck. Callbacks run on the watchdog thread.
 - `StartupTimer` measures each startup phase from the moment the game started and finds the slowest one.
+
+### Performance recordings
+
+```haxe
+TraceRecorder.start();
+TraceRecorder.mark("song start");
+TraceRecorder.measure("load chart", () -> loadChart());
+TraceRecorder.counter("notes", notes.length);
+TraceRecorder.stop();
+TraceRecorder.save("performance.json");
+trace(TraceRecorder.report());
+```
+
+`TraceRecorder` writes down what the game does over time, with every frame, the memory in use, the parts measured with `Profiler` and one row per thread. The file opens in [ui.perfetto.dev](https://ui.perfetto.dev) or `chrome://tracing`. It costs nothing while it is not recording and stops adding events at `maxEvents` (200,000).
 
 ## License
 

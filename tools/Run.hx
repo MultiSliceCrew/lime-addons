@@ -14,8 +14,9 @@ typedef CacheFile =
 
 class Run
 {
-	static inline var VERSION:String = "1.5.0";
+	static inline var VERSION:String = "1.6.0";
 
+	static var library:String = Sys.getCwd();
 	static var windows:Bool = Sys.systemName() == "Windows";
 
 	public static function main():Void
@@ -42,6 +43,10 @@ class Run
 				assets(args);
 			case "size":
 				size(args);
+			case "check":
+				check(args);
+			case "start-test":
+				startTest(args);
 			case "version":
 				Sys.println(VERSION);
 			default:
@@ -68,6 +73,38 @@ class Run
 		Sys.println("                                Report asset sizes, big images and duplicate files");
 		Sys.println("  size <apk|ipa|aab|zip|dir> [--top n] [--depth n]");
 		Sys.println("                                Show what takes space in a build package or folder");
+		Sys.println("  check <apk|aab>               Find problems that keep a package from installing or opening");
+		Sys.println("  start-test <apk> [--seconds n] [--frames n] [--log file]");
+		Sys.println("                                Open a package on a simulated Android (Linux)");
+	}
+
+	static function check(args:Array<String>):Void
+	{
+		if (args.length == 0 || !FileSystem.exists(args[0]))
+		{
+			Sys.println("Usage: haxelib run lime-addons check <apk|aab>");
+			Sys.exit(1);
+		}
+		try
+		{
+			if (!new PackageCheck(args[0]).run()) Sys.exit(1);
+		}
+		catch (e:Dynamic)
+		{
+			Sys.println('Could not read ${args[0]}: $e');
+			Sys.exit(1);
+		}
+	}
+
+	static function startTest(args:Array<String>):Void
+	{
+		var script = Path.join([library, "android-sim", "start-test.sh"]);
+		if (!FileSystem.exists(script))
+		{
+			Sys.println('Could not find $script');
+			Sys.exit(1);
+		}
+		Sys.exit(Sys.command("bash", [script].concat(args)));
 	}
 
 	static function size(args:Array<String>):Void
@@ -95,19 +132,18 @@ class Run
 		}
 		else
 		{
-			var input = File.read(target, true);
 			try
 			{
-				for (entry in haxe.zip.Reader.readZip(input))
-					if (!entry.fileName.endsWith("/")) entries.push({path: entry.fileName, size: entry.fileSize, packed: entry.data != null ? entry.data.length : entry.fileSize});
+				var zip = new ZipIndex(target);
+				for (item in zip.items)
+					if (!item.path.endsWith("/")) entries.push({path: item.path, size: item.size, packed: item.packed});
+				zip.close();
 			}
 			catch (e:Dynamic)
 			{
-				input.close();
 				Sys.println('Could not read $target as a zip package: $e');
 				Sys.exit(1);
 			}
-			input.close();
 		}
 		var total = 0.0;
 		var packed = 0.0;

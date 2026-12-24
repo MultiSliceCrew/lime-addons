@@ -4,8 +4,8 @@
 	"license": "MIT",
 	"tags": ["lime", "openfl", "flixel", "cpp", "hxcpp", "build", "cache", "performance", "ci"],
 	"description": "A Lime assistant for Haxe: faster hxcpp builds, compile cache tools for CI and runtime performance helpers.",
-	"version": "1.5.0",
-	"releasenote": "HitchDetector, Watchdog, StartupTimer and the size command.",
+	"version": "1.6.0",
+	"releasenote": "Faster clean builds with jumbo chunks, the check and start-test commands and TraceRecorder.",
 	"classPath": "source",
 	"contributors": ["Brenninho123"],
 	"dependencies": {}
