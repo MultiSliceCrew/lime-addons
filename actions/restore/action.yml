@@ -70,7 +70,9 @@ runs:
       run: |
         cache="${{ inputs.path }}"
         mkdir -p "$cache"
-        find "$cache" -type f \( -name "*.pch" -o -name "*.gch" \) -delete
+        if [ "$RUNNER_OS" != "Windows" ]; then
+          find "$cache" -type f \( -name "*.pch" -o -name "*.gch" \) -delete
+        fi
         marker="${RUNNER_TEMP}/lime-addons-${{ inputs.key }}.marker"
         touch "$marker"
         echo "Restored $(find "$cache" -type f | wc -l | tr -d ' ') cached objects"

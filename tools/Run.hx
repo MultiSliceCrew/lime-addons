@@ -442,7 +442,12 @@ class Run
 			{
 				var rel = key(file.path).substr(rootKey.length);
 				if (used.exists(rel)) continue;
-				if (rel.indexOf("/pch") != -1 && !isPch(file.path)) continue;
+				if (rel.indexOf("/pch") != -1)
+				{
+					var object = Path.withoutExtension(rel) + ".obj";
+					if (used.exists(object)) continue;
+					if (!isPch(file.path) && !FileSystem.exists(Path.withoutExtension(file.path) + ".obj")) continue;
+				}
 				if (remove(file))
 				{
 					removed++;

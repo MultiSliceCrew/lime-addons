@@ -44,7 +44,9 @@ runs:
           echo "changed=false" >> "$GITHUB_OUTPUT"
           exit 0
         fi
-        find "$cache" -type f \( -name "*.pch" -o -name "*.gch" \) -delete
+        if [ "$RUNNER_OS" != "Windows" ]; then
+          find "$cache" -type f \( -name "*.pch" -o -name "*.gch" \) -delete
+        fi
         if [ ! -f "$marker" ]; then
           echo "changed=true" >> "$GITHUB_OUTPUT"
           exit 0

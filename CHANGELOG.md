@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1
+
+- On Windows the `restore` and `save` actions keep the precompiled header with the cached objects. Without it the compiler makes another one, which made every cached object out of date, so each build compiled everything again.
+- `cache prune` keeps the precompiled headers that linked objects depend on, and removes the ones that nothing uses.
+
 ## 1.6.0
 
 - Clean builds are 2 to 3 times faster with `-Dlime_addons_jumbo=auto`, which the `fast` profile and the `restore` action turn on. It needs the MultiSliceCrew hxcpp.
