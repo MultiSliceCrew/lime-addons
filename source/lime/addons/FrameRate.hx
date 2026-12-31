@@ -13,11 +13,11 @@ class FrameRate
 
 		try
 		{
-			if (target != null && target.displayMode != null) rate = target.displayMode.refreshRate;
+			if (target != null && target.displayMode != null) rate = Math.round(target.displayMode.refreshRate);
 			if (rate <= 0)
 			{
 				var display = System.getDisplay(0);
-				if (display != null && display.currentMode != null) rate = display.currentMode.refreshRate;
+				if (display != null && display.currentMode != null) rate = Math.round(display.currentMode.refreshRate);
 			}
 		}
 		catch (e:Dynamic)
